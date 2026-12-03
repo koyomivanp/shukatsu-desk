@@ -1,0 +1,8 @@
+{
+  "name": "shukatsu-desk",
+  "version": "0.1.0",
+  "description": "新卒の就活を Claude Code と claude.ai の画面（就活デスク）で半自動にする。企業探し・マイページ登録・ES下書き・説明会予約・メール確認。提出・予約・送信は1件ずつ本人の承認つき。",
+  "author": { "name": "koyomivanp" },
+  "license": "MIT",
+  "keywords": ["就活", "job-hunting", "japanese", "claude-code"]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "shukatsu-desk",
+  "description": "新卒の就活を半自動にする就活デスクのプラグイン",
+  "owner": {
+    "name": "koyomivanp"
+  },
+  "plugins": [
+    {
+      "name": "shukatsu-desk",
+      "source": "./",
+      "description": "新卒の就活を半自動にする就活デスク"
+    }
+  ]
+}
