@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="就活デスクのデモ。架空のデータで画面をさわれます">
+<style>
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  .demo-bar { background: #9a6a12; color: #fff; font: 600 13px/1.6 "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif; text-align: center; padding: 6px 12px; }
+  .demo-bar a { color: #fff; }
+</style>
+<script src="demo-data.js"></script>
+</head>
+<body>
+<div class="demo-bar">デモです。会社・予定はすべて架空で、押しても何も送られません（閉じると元に戻ります）。<a href="https://github.com/koyomivanp/shukatsu-desk">入れ方はこちら</a></div>
+<title>就活デスク</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: 上に条件と「やること」の数、下は左に企業一覧・右に承認／質問／通知。スマホでは右列を先に積む */
+:root {
+  --paper: #f6f7f9;
+  --sheet: #ffffff;
+  --ink: #1b2430;
+  --ink-soft: #5b6676;
+  --rule: #dfe3ea;
+  --accent: #2b5d8a;
+  --accent-wash: #e6eef6;
+  --seal: #b8432f;
+  --seal-wash: #f8e9e5;
+  --good: #2f7a4f;
+  --good-wash: #e5f2ea;
+  --warn: #9a6a12;
+  --warn-wash: #f7efdc;
+  --font-display: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #12161c; --sheet: #1a2028; --ink: #e6eaf0; --ink-soft: #9aa5b4; --rule: #2b333e;
+    --accent: #7fb0dc; --accent-wash: #1d2c3b; --seal: #e48a77; --seal-wash: #3a221d;
+    --good: #7cc79a; --good-wash: #1b3024; --warn: #e0b45c; --warn-wash: #352a14;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #12161c; --sheet: #1a2028; --ink: #e6eaf0; --ink-soft: #9aa5b4; --rule: #2b333e;
+  --accent: #7fb0dc; --accent-wash: #1d2c3b; --seal: #e48a77; --seal-wash: #3a221d;
+  --good: #7cc79a; --good-wash: #1b3024; --warn: #e0b45c; --warn-wash: #352a14;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--font-body);
+  font-size: 15px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 48px;
+}
+.wrap { max-width: 800px; margin: 0 auto; display: grid; gap: 24px; }
+h1, h2 { font-family: var(--font-display); font-weight: 700; text-wrap: balance; margin: 0; }
+h1 { font-size: 28px; letter-spacing: 0.04em; }
+h2 { font-size: 18px; letter-spacing: 0.03em; }
+.muted { color: var(--ink-soft); }
+.small { font-size: 13px; }
+.mono { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+
+header.top { display: grid; gap: 16px; }
+.title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.top-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; }
+.go { padding: 8px 16px; }
+#go-note { flex-basis: 100%; margin: 0; text-align: right; }
+.howto { background: var(--accent-wash); border-radius: 8px; padding: 12px 16px; font-size: 14px; }
+.howto b { font-weight: 700; }
+.live.on::before { content: "● "; color: var(--good); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.howto summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.howto p { margin: 8px 0 0; }
+.howto:not([open]) { padding-block: 8px; }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper); }
+.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--paper); padding-block: 8px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; border-radius: 8px; background: var(--sheet); border: 1px solid var(--rule); color: var(--ink-soft); font-weight: 500; min-width: 0; }
+.tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--sheet); font-weight: 700; }
+.tabs .n { font-family: var(--font-data); font-variant-numeric: tabular-nums; font-size: 12px; line-height: 1; min-width: 20px; padding: 4px 6px; border-radius: 999px; background: var(--paper); color: var(--ink-soft); }
+.tabs button.hot .n { background: var(--seal); color: var(--sheet); }
+.tabs button[aria-selected="true"] .n { background: var(--sheet); color: var(--accent); }
+.tabs button.hot[aria-selected="true"] .n { color: var(--seal); }
+
+form.cond { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; display: grid; gap: 12px; }
+.cond-fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft); min-width: 0; }
+input[type=text], textarea {
+  font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule);
+  border-radius: 6px; padding: 8px 10px; width: 100%;
+}
+textarea { min-height: 72px; resize: vertical; }
+input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cond-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+
+button { font: inherit; cursor: pointer; border-radius: 6px; padding: 6px 14px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--sheet); font-weight: 700; }
+button.yes { background: var(--good); border-color: var(--good); color: var(--sheet); font-weight: 700; }
+button.no { color: var(--ink-soft); }
+button:disabled { opacity: 0.5; cursor: default; }
+
+section.panel { display: grid; gap: 12px; min-width: 0; max-width: 760px; width: 100%; margin: 0 auto; }
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.list { display: grid; gap: 10px; }
+.empty { border: 1px dashed var(--rule); border-radius: 8px; padding: 16px; color: var(--ink-soft); font-size: 14px; }
+
+.co { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
+.co.on { border-color: var(--accent); }
+.co input[type=checkbox] { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--accent); }
+.co .name { font-weight: 700; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.co .name a { color: var(--accent); font-weight: 500; font-size: 13px; }
+.co .sum { grid-column: 2; font-size: 14px; }
+.co .meta { grid-column: 2; font-size: 12.5px; color: var(--ink-soft); }
+
+.pill { display: inline-block; font-size: 12px; font-weight: 500; line-height: 1.6; padding: 0 8px; border-radius: 999px; background: var(--paper); color: var(--ink-soft); border: 1px solid var(--rule); white-space: nowrap; }
+.pill.s-wait { background: var(--warn-wash); color: var(--warn); border-color: transparent; }
+.pill.s-go { background: var(--accent-wash); color: var(--accent); border-color: transparent; }
+.pill.s-done { background: var(--good-wash); color: var(--good); border-color: transparent; }
+.pill.s-stop { text-decoration: line-through; }
+
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
+.card.ask { border-left: 3px solid var(--seal); }
+.card .head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.card .ttl { font-weight: 700; }
+.card .body { white-space: pre-wrap; font-size: 14px; overflow-wrap: anywhere; }
+.card .body.long { max-height: 220px; overflow: auto; background: var(--paper); border-radius: 6px; padding: 8px 10px; }
+.card .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.stamp { font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--seal); border: 1.5px solid var(--seal); border-radius: 4px; padding: 0 6px; }
+.stamp.ok { color: var(--good); border-color: var(--good); }
+
+.note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.note.read { color: var(--ink-soft); }
+.note .when { font-family: var(--font-data); font-size: 12px; color: var(--ink-soft); }
+.note button { font-size: 12px; padding: 2px 8px; }
+
+details.past summary { cursor: pointer; font-size: 13px; color: var(--ink-soft); }
+details.past .list { margin-top: 8px; }
+
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.req { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.req .when { font-family: var(--font-data); font-size: 12px; color: var(--ink-soft); }
+.req .res { grid-column: 2 / -1; font-size: 13px; color: var(--ink-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.req button { font-size: 12px; padding: 2px 8px; }
+.topics { display: flex; flex-wrap: wrap; gap: 8px; }
+.topics button.saved::after { content: " ✓"; color: var(--good); font-weight: 700; }
+.topics button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.chat { display: grid; gap: 8px; }
+.msg { max-width: 88%; padding: 8px 12px; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; }
+.msg.q { background: var(--sheet); border: 1px solid var(--rule); justify-self: start; }
+.msg.a { background: var(--accent-wash); justify-self: end; }
+.drill-input { display: grid; gap: 8px; }
+.sum-box { display: grid; gap: 10px; }
+.sum-box ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.sum-box h3 { font-size: 14px; margin: 0; color: var(--ink-soft); font-weight: 700; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--sheet); font-weight: 700; }
+.sub { display: grid; gap: 12px; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; width: 100%; }
+.past-item { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
+.status-line { font-size: 13px; color: var(--ink-soft); min-height: 1.5em; }
+.status-line.err { color: var(--seal); }
+
+/* 通知のベル：右上に未読の数、押すと一覧が開く */
+.bell-wrap { position: relative; }
+.bell { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 999px; color: var(--ink-soft); }
+.bell svg { width: 20px; height: 20px; }
+.bell.hot { color: var(--ink); }
+.bell .dot { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--seal); color: var(--sheet); font-family: var(--font-data); font-size: 12px; line-height: 20px; text-align: center; }
+.bell-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 480px); overflow: auto; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); padding: 8px 14px 12px; }
+.bell-pop .panel-head { position: sticky; top: -8px; background: var(--sheet); padding-top: 6px; }
+.bell-pop .note:last-child { border-bottom: 0; }
+
+/* いま：はじめにやること（全部済むと消える） */
+.start { background: var(--sheet); border: 1px solid var(--accent); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; }
+.start h2 { font-size: 17px; }
+.start ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: st; }
+.start li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; counter-increment: st; }
+.start li::before { content: counter(st); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--accent-wash); color: var(--accent); font-family: var(--font-data); font-size: 13px; font-weight: 500; }
+.start li.done::before { content: "✓"; background: var(--good-wash); color: var(--good); }
+.start li.done .st-t { color: var(--ink-soft); text-decoration: line-through; }
+.start .st-t { font-weight: 700; font-size: 14.5px; }
+.start .st-h { grid-column: 2 / -1; font-size: 13px; color: var(--ink-soft); }
+.start li button { font-size: 13px; padding: 3px 12px; }
+/* いま：今の就活のまとめ */
+.now-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tile { display: grid; gap: 2px; text-align: left; padding: 10px 14px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; }
+.tile .num { font-family: var(--font-data); font-variant-numeric: tabular-nums; font-size: 24px; line-height: 1.2; font-weight: 500; }
+.tile.hot { border-color: var(--seal); }
+.tile.hot .num { color: var(--seal); }
+.tile .lbl { font-size: 13px; color: var(--ink-soft); }
+.ev { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 2px 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.ev .d { font-family: var(--font-data); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ev .d.soon { color: var(--seal); font-weight: 500; }
+.ev .sub2 { grid-column: 2; font-size: 12.5px; color: var(--ink-soft); }
+.stage { display: grid; gap: 6px; }
+.stage-row { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.stage-row .names { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.inbox-sec { display: grid; gap: 12px; scroll-margin-top: 72px; }
+.inbox-sec + .inbox-sec { margin-top: 12px; }
+.panel-head h2 { white-space: nowrap; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+#co-status:empty { display: none; }
+
+/* 企業：候補／進めている／やめた */
+.cond-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 8px 8px 14px; }
+.co.cand { grid-template-columns: minmax(0, 1fr); }
+.co.cand .sum, .co.cand .meta, .co.cand .acts { grid-column: 1; }
+.co .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.co .next { grid-column: 1; font-size: 13.5px; color: var(--accent); }
+.stage-group { display: grid; gap: 8px; }
+.stage-group + .stage-group { margin-top: 8px; }
+.stage-group h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.co.out { grid-template-columns: minmax(0, 1fr) auto; align-items: center; color: var(--ink-soft); }
+.co.out .sum { grid-column: 1; }
+/* あなた向け：登録した会社やESから Claude が選んだ会社 */
+.co.sg { border-color: var(--good); }
+.co .why { grid-column: 1; font-size: 13.5px; color: var(--good); }
+
+/* iPhone の Safari は 16px 未満の入力欄を押すと画面を拡大するので、入力欄は 16px にそろえる */
+input, input[type=text], textarea, select { font-size: 16px; }
+/* 練習タブ：テーマのボタンを小さく、「ほかのテーマ／会社ごと」は折りたたむ */
+.topics { gap: 6px; }
+.topics button { padding: 3px 12px; font-size: 13px; }
+.older summary { cursor: pointer; font-size: 13px; color: var(--ink-soft); }
+.older .chat { margin-top: 8px; }
+/* 材料メモ：項目ごとにたたむ */
+.memo-list { display: grid; gap: 8px; }
+.memo-item { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 0 14px; }
+.memo-item[open] { padding-bottom: 12px; display: grid; gap: 8px; }
+.memo-item summary { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; list-style: none; }
+.memo-item summary::-webkit-details-marker { display: none; }
+.memo-item summary::after { content: "＋"; grid-column: 4; color: var(--ink-soft); }
+.memo-item[open] summary::after { content: "－"; }
+.memo-ttl { font-weight: 700; }
+.memo-peek { font-size: 13px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memo-item textarea { min-height: 120px; }
+/* 練習：見出しの横に4つの切り替え（狭い画面では折り返す） */
+.dr-head { justify-content: flex-start; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.dr-head .seg { flex-wrap: wrap; gap: 6px; min-width: 0; }
+/* カンペ：面接前に読み返す答えのメモ。> の行（話す答え）を目立たせる */
+.kp-body { display: grid; gap: 6px; font-size: 14.5px; }
+.kp-body h3 { font-size: 15px; margin: 10px 0 0; color: var(--ink); font-weight: 700; }
+.kp-body p { margin: 0; overflow-wrap: anywhere; }
+.kp-body .ans { background: var(--accent-wash); border-radius: 6px; padding: 8px 10px; line-height: 1.8; }
+.kp-body .pt { font-size: 13px; color: var(--ink-soft); padding-left: 1em; text-indent: -1em; }
+.kp-meta { font-size: 12.5px; color: var(--ink-soft); }
+.kp-meta summary { cursor: pointer; }
+.kp-meta .pt { margin-top: 4px; }
+.dr-head .seg button { padding: 4px 10px; font-size: 14px; white-space: nowrap; }
+.more-drill { border-top: 1px solid var(--rule); padding-top: 10px; }
+.more-drill summary { cursor: pointer; font-size: 13px; color: var(--ink-soft); }
+.more-drill form.cond { background: none; border: 0; padding: 12px 0 0; }
+.more-drill form.cond + form.cond { border-top: 1px dashed var(--rule); margin-top: 12px; }
+@media (max-width: 860px) {
+  .cond-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .tabs { gap: 6px; }
+  .tabs button { flex-direction: column; gap: 4px; padding: 8px 4px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="title-row">
+      <h1>就活デスク</h1>
+      <span class="top-right">
+        <span class="small muted" id="sync">読み込み中…</span>
+        <button type="button" class="primary go" id="go" title="たまっているものをまとめて Claude に進めてもらう">Claude に送る</button>
+        <span class="bell-wrap">
+          <button type="button" class="bell" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="bell-pop" aria-label="通知">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            <span class="dot" id="n-note" hidden>0</span>
+          </button>
+          <div class="bell-pop" id="bell-pop" hidden>
+            <div class="panel-head"><h2>通知</h2><button type="button" id="nt-allread" class="no small" hidden>全部既読</button></div>
+            <div id="nt-list"><p class="empty">選考のメールや締切の前日のお知らせがここに出ます。</p></div>
+          </div>
+        </span>
+      </span>
+      <p class="small muted live" id="go-note">確かめています…</p>
+    </div>
+    <details class="howto" id="howto"><summary>使い方</summary><p>各タブでチェック・○×・回答・追加をしてから、右上の<b>「Claude に送る」</b>を押すと、たまっているものをまとめて進めます。PCの Claude Code が起動中ならすぐ始めます。起動していなければ予約になり、クラウドのルーチンを作っていればWebで済む分（企業探し・イベント調べ・メール確認）を先に進め、マイページ登録・ES・提出はPCが起動したときに行います。提出・予約・送信は、返事タブの承認で<b>○</b>を付けたものだけです。選考の連絡や締切は右上の🔔に届きます。ESの壁打ちと模擬面接は<b>「練習」</b>タブでいつでもできます。</p></details>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="画面の切り替え">
+    <button type="button" role="tab" id="t-now" data-tab="now" aria-controls="now" aria-selected="true">いま</button>
+    <button type="button" role="tab" id="t-co" data-tab="companies" aria-controls="companies" aria-selected="false">企業<span class="n" id="n-co">–</span></button>
+    <button type="button" role="tab" id="t-in" data-tab="inbox" aria-controls="inbox" aria-selected="false">返事<span class="n" id="n-in">–</span></button>
+    <button type="button" role="tab" id="t-dr" data-tab="drills" aria-controls="drills" aria-selected="false">練習<span class="n" id="n-dr">–</span></button>
+    <button type="button" role="tab" id="t-rq" data-tab="requests" aria-controls="requests" aria-selected="false">頼む<span class="n" id="n-rq">–</span></button>
+  </div>
+
+    <section class="panel" id="now" role="tabpanel" aria-labelledby="t-now">
+      <div class="start" id="start" hidden></div>
+      <div class="now-tiles" id="now-tiles"></div>
+      <div class="panel-head"><h2>次の予定</h2><span class="small muted">説明会・面接・締切を近い順に</span></div>
+      <div id="now-ev"><p class="empty">予約した説明会や面接、締切がここに並びます。</p></div>
+      <div class="panel-head"><h2>選考の状況</h2><span class="small muted">会社ごとの段階</span></div>
+      <div class="stage" id="now-stage"><p class="empty">企業タブで会社にチェックを付けると、ここに段階が出ます。</p></div>
+      <div class="panel-head"><h2>最近 Claude がやったこと</h2></div>
+      <div id="now-done"><p class="empty">まだありません。</p></div>
+    </section>
+
+    <section class="panel" id="companies" role="tabpanel" aria-labelledby="t-co" hidden>
+  <div class="seg" role="group" aria-label="企業の表示">
+    <button type="button" data-cosub="cand" aria-pressed="true">候補 <span class="mono" id="n-cand"></span></button>
+    <button type="button" data-cosub="go" aria-pressed="false">進めている <span class="mono" id="n-going"></span></button>
+    <button type="button" data-cosub="out" aria-pressed="false">やめた <span class="mono" id="n-out"></span></button>
+  </div>
+  <div class="sub" id="co-cand">
+  <div class="cond-line" id="cond-line">
+    <span class="small"><span class="muted">条件：</span><span id="cond-text">まだ決めていません</span></span>
+    <button type="button" id="cond-edit">変える</button>
+  </div>
+  <form class="cond" id="cond" hidden>
+    <h2>探す条件</h2>
+    <div class="cond-fields">
+      <label for="c-genre">ジャンル<input type="text" id="c-genre" placeholder="例：ゲーム、IT、メーカー"></label>
+      <label for="c-area">場所<input type="text" id="c-area" placeholder="例：東京、大阪、リモート可"></label>
+      <label for="c-word">重視したいこと（一言）<input type="text" id="c-word" placeholder="例：作ったものが人に届く"></label>
+    </div>
+    <div class="cond-foot">
+      <span class="status-line" id="cond-status"></span>
+      <button type="submit" class="primary" id="cond-save">この条件で保存</button>
+    </div>
+  </form>
+  <div class="acts">
+    <button type="button" class="primary" id="co-more">この条件で検索予約する</button>
+    <button type="button" id="co-add-open">＋自分で見つけた会社を足す</button>
+  </div>
+  <p class="status-line" id="co-status"></p>
+  <form class="cond" id="co-add" hidden>
+    <label for="add-name">会社名<input type="text" id="add-name" placeholder="例：〇〇株式会社"></label>
+    <label for="add-url">採用ページのURL（わかれば）<input type="text" id="add-url" inputmode="url" placeholder="https://"></label>
+    <label for="add-note">メモ（任意）<input type="text" id="add-note" placeholder="例：合同説明会で話を聞いた"></label>
+    <div class="cond-foot"><span class="small muted">足した会社は「進めている」に入ります</span><button type="submit" class="primary" id="add-save">足す</button></div>
+  </form>
+      <div class="panel-head"><h2>候補</h2><span class="small muted">「進める」か「いらない」を押すと、ここから消えます</span></div>
+      <div class="list" id="co-list"><p class="empty">条件を決めて「検索予約する」を押すと、5〜10社を探してここに並べます。</p></div>
+  </div>
+  <div class="sub" id="co-go" hidden>
+      <div class="acts"><button type="button" class="primary" id="co-news">進めている会社の新着を調べる予約をする</button></div>
+      <p class="small muted" style="margin:0">説明会・インターン・選考の新しい募集を全社まとめて調べ、応募できるものは返事タブの承認に出します</p>
+      <div class="panel-head"><h2>進めている</h2><span class="small muted">段階ごと。「Claude に送る」で次へ進めます</span></div>
+      <div class="list" id="go-list"><p class="empty">候補で「進める」を押した会社がここに入ります。</p></div>
+  </div>
+  <div class="sub" id="co-out" hidden>
+      <div class="panel-head"><h2>やめた</h2><span class="small muted">「いらない」の会社は、次の企業探しで出しません</span></div>
+      <div class="list" id="out-list"><p class="empty">まだありません。</p></div>
+  </div>
+    </section>
+
+      <section class="panel" id="inbox" role="tabpanel" aria-labelledby="t-in" hidden>
+        <div class="inbox-sec" id="logins" hidden>
+          <div class="panel-head"><h2>ログイン待ち <span class="mono small muted" id="n-login"></span></h2><span class="small muted">パスワードがわからなければ「再設定」から。新しいパスワードは Chrome の自動生成で保存</span></div>
+          <div class="list" id="lg-list"></div>
+        </div>
+        <div class="inbox-sec" id="approvals">
+          <div class="panel-head"><h2>承認 <span class="mono small muted" id="n-appr"></span></h2><span class="small muted">○を付けたものだけ、「Claude に送る」のあとに提出・予約・送信します</span></div>
+          <div class="list" id="ap-list"><p class="empty">ES の提出、説明会の予約、メールの送信はここで ○ をもらってから行います。</p></div>
+          <details class="past" id="ap-past" hidden><summary>決めたもの</summary><div class="list" id="ap-done"></div></details>
+        </div>
+        <div class="inbox-sec" id="questions">
+          <div class="panel-head"><h2>質問 <span class="mono small muted" id="n-q"></span></h2><span class="small muted">ES を書くために聞きたいこと</span></div>
+          <div class="list" id="q-list"><p class="empty">設問の書き方で迷うと、ここに質問が並びます。</p></div>
+          <details class="past" id="q-past" hidden><summary>答えたもの</summary><div class="list" id="q-done"></div></details>
+        </div>
+      </section>
+
+      <section class="panel" id="drills" role="tabpanel" aria-labelledby="t-dr" hidden>
+        <div class="panel-head dr-head"><h2>練習</h2>
+        <div class="seg" role="group" aria-label="練習の種類">
+          <button type="button" data-sub="drill" aria-pressed="true">ES壁打ち</button>
+          <button type="button" data-sub="mock" aria-pressed="false">模擬面接</button>
+          <button type="button" data-sub="memo" aria-pressed="false">材料メモ</button>
+          <button type="button" data-sub="kanpe" aria-pressed="false">カンペ</button>
+        </div></div>
+        <p class="empty" id="dr-off" hidden>この画面では Claude との練習が使えません。claude.ai で開いてください（材料メモは書けます）。</p>
+
+        <div class="sub" id="sub-drill">
+          <div class="topics" id="dr-topics"></div>
+          <div class="sub" id="dr-main" hidden>
+            <div class="panel-head"><h2 id="dr-title"></h2><button type="button" id="dr-reset" class="no">最初から</button></div>
+            <div class="chat" id="dr-chat"></div>
+            <form class="drill-input" id="dr-form">
+              <label for="dr-text" class="small">あなたの答え<textarea id="dr-text" placeholder="思いつくまま、話し言葉でOK"></textarea></label>
+              <div class="cond-foot">
+                <span class="status-line" id="dr-status"></span>
+                <span class="acts"><button type="button" id="dr-sum">まとめる</button><button type="submit" class="primary" id="dr-send">送る</button></span>
+              </div>
+            </form>
+            <div class="card sum-box" id="dr-summary" hidden></div>
+          </div>
+        </div>
+
+        <div class="sub" id="sub-mock" hidden>
+          <form class="sub" id="mk-start">
+            <div class="topics" id="mk-kinds" role="group" aria-label="面接の種類"></div>
+            <div class="row2">
+              <select id="mk-co" aria-label="会社"></select>
+              <button type="submit" class="primary">始める</button>
+            </div>
+            <span class="small muted">保存した壁打ちと材料メモをもとに、面接官役の Claude が質問します</span>
+          </form>
+          <div class="sub" id="mk-past" hidden style="gap:0">
+            <div class="panel-head"><h2 style="font-size:15px">これまでの模擬面接</h2></div>
+            <div id="mk-list"></div>
+          </div>
+          <div class="sub" id="mk-main" hidden>
+            <div class="panel-head"><h2 id="mk-title" style="font-size:16px;white-space:normal"></h2><span class="acts" style="flex-wrap:nowrap"><button type="button" id="mk-reset" class="no">最初から</button><button type="button" id="mk-close">終える</button></span></div>
+            <div class="chat" id="mk-chat"></div>
+            <form class="drill-input" id="mk-form">
+              <label for="mk-text" class="small">あなたの答え（音声入力で声に出すと練習になります）<textarea id="mk-text" placeholder="面接で話すつもりで"></textarea></label>
+              <div class="cond-foot">
+                <span class="status-line" id="mk-status"></span>
+                <span class="acts"><button type="button" id="mk-sum">講評をもらう</button><button type="submit" class="primary" id="mk-send">答える</button></span>
+              </div>
+            </form>
+            <div class="card sum-box" id="mk-summary" hidden></div>
+          </div>
+        </div>
+
+        <div class="sub" id="sub-memo" hidden>
+          <div class="panel-head" style="border:0;padding:0"><span class="small muted">箇条書きでOK。書いたものは壁打ちと模擬面接で Claude が読みます。書くと自動で保存します</span><span class="mono small" id="memo-count"></span></div>
+          <div id="memo-fields" class="memo-list"></div>
+          <p class="small muted" style="margin:0">住所や電話番号はここに書かないでください（PCの profile.md に）。<span class="status-line" id="memo-status"></span></p>
+        </div>
+
+        <div class="sub" id="sub-kanpe" hidden>
+          <span class="small muted">面接の前に読み返す答えのメモです。色の付いた段落が話す答え、【】は盛った部分。中身は Claude が面接準備のときに入れます</span>
+          <div id="kp-list" class="memo-list"><p class="empty">まだありません。頼むタブで「面接準備して」と頼むと、会社ごとのカンペをここに入れます。</p></div>
+        </div>
+      </section>
+
+      <section class="panel" id="requests" role="tabpanel" aria-labelledby="t-rq" hidden>
+        <div class="panel-head"><h2>頼む</h2><span class="small muted">ここに足したものは、右上の「Claude に送る」で進めます</span></div>
+        <form class="cond" id="rq-form">
+          <div class="quick" id="rq-quick">
+            <button type="button">就活進めて</button>
+            <button type="button">企業探して</button>
+            <button type="button">おすすめして</button>
+            <button type="button">週次チェック</button>
+            <button type="button">メールチェック</button>
+            <button type="button">面接準備して</button>
+          </div>
+          <label for="rq-text">頼みたいこと<textarea id="rq-text" placeholder="例：〇〇社の説明会、来週の空いてる日で探しておいて"></textarea></label>
+          <div class="cond-foot">
+            <span class="status-line" id="rq-status"></span>
+            <button type="submit" class="primary" id="rq-save">追加する</button>
+          </div>
+        </form>
+        <div id="rq-list"><p class="empty">まだ頼んだことはありません。</p></div>
+      </section>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  // Enter で送る・Shift+Enter で改行（日本語の変換中の Enter は送らない）
+  function enterSends(ta, form, btn) {
+    ta.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+      e.preventDefault();
+      if (!btn.disabled) form.requestSubmit();
+    });
+  }
+  const STATUS = {
+    "候補": "", "準備中": "s-go", "ES確認待ち": "s-wait", "ES提出済み": "s-done",
+    "説明会予約済み": "s-done", "選考中": "s-go", "内定": "s-done", "見送り": "s-stop", "辞退": "s-stop"
+  };
+  const state = { companies: [], approvals: [], questions: [], notices: [], requests: [], drills: [], mocks: [], events: [], notes: [] };
+  let db = null;
+  let canWrite = true;
+
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of kids) if (c != null) n.append(c);
+    return n;
+  }
+  const str = (v) => (v == null ? "" : String(v));
+  function when(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    return (d.getMonth() + 1) + "/" + d.getDate();
+  }
+  function safeUrl(u) {
+    try { const x = new URL(str(u)); return x.protocol === "https:" || x.protocol === "http:" ? x.href : null; } catch (e) { return null; }
+  }
+  function empty(box, text) { box.replaceChildren(el("p", { class: "empty", text })); }
+  function setSync(text, err) { const s = $("sync"); s.textContent = text; s.style.color = err ? "var(--seal)" : ""; }
+
+  async function write(ref, data, btn) {
+    if (!db || !canWrite) return false;
+    if (btn) btn.disabled = true;
+    try { await ref.update(data); return true; }
+    catch (e) {
+      if (e && e.code === "invalid_argument") { canWrite = false; setSync("この画面では変更できません", true); }
+      else setSync("保存できませんでした。少しして、もう一度押してください", true);
+      if (btn) btn.disabled = false;
+      return false;
+    }
+  }
+
+  function renderTally() {
+    const ap = state.approvals.filter((a) => !a.decision).length;
+    const q = state.questions.filter((x) => !x.answer).length;
+    const nt = state.notices.filter((x) => !x.read).length;
+    const co = state.companies.filter(isCand).length;
+    const rq = state.requests.filter((x) => !x.done).length;
+    $("n-rq").textContent = rq;
+    $("n-dr").textContent = state.drills.filter((x) => x.savedAt).length;
+    $("n-co").textContent = co;
+    const lg = state.companies.filter((c) => c.loginState === "wait" && !isOut(c)).length;
+    $("n-in").textContent = ap + q + lg;
+    $("t-in").classList.toggle("hot", ap + q + lg > 0);
+    $("n-appr").textContent = ap ? ap + "件" : "";
+    $("n-q").textContent = q ? q + "件" : "";
+    const dot = $("n-note");
+    dot.hidden = !nt; dot.textContent = nt > 99 ? "99+" : nt;
+    $("bell").classList.toggle("hot", nt > 0);
+    $("bell").setAttribute("aria-label", nt ? "通知（未読 " + nt + "件）" : "通知");
+    $("nt-allread").hidden = !nt;
+    renderNow(ap, q, nt, rq);
+    renderStart();
+  }
+
+  // ---- いま（まとめ） ----
+  const WD = ["日", "月", "火", "水", "木", "金", "土"];
+  function parseDay(v) {
+    const s = str(v).trim();
+    if (!s) return null;
+    const m = s.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+    if (m && !/T\d/.test(s)) return new Date(+m[1], +m[2] - 1, +m[3], 23, 59);
+    const d = new Date(s);
+    return isNaN(d) ? null : d;
+  }
+  function dayLabel(d, withTime) {
+    const t = (d.getMonth() + 1) + "/" + d.getDate() + "(" + WD[d.getDay()] + ")";
+    return withTime ? t + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") : t;
+  }
+  const STAGES = ["準備中", "ES確認待ち", "ES提出済み", "説明会予約済み", "選考中", "内定"];
+  // はじめにやること：上から順に。済んだものは自動でチェックが付き、全部済むと消える
+  function openDrillSub(k) { showTab("drills"); const b = document.querySelector('#drills .seg [data-sub="' + k + '"]'); if (b) b.click(); window.scrollTo({ top: 0 }); }
+  function renderStart() {
+    const box = $("start");
+    if (!box || !db) return;
+    const memoN = MEMO_FIELDS.filter(([k]) => str(memo[k]).trim()).length;
+    const steps = [
+      { t: "探す条件を入れる", h: "業界・場所・仕事で大事にしたいことを一言ずつ。あとから変えられます",
+        done: !!($("c-genre").value.trim() || $("c-area").value.trim() || $("c-word").value.trim()), btn: "企業タブへ",
+        go: () => { showTab("companies"); $("cond").hidden = false; $("cond-edit").textContent = "閉じる"; $("c-genre").focus(); } },
+      { t: "材料メモを3つ以上書く", h: "志望の軸・強み・いちばん力を入れたことなど。箇条書きでOK。ESはここにあることだけで書きます",
+        done: memoN >= 3, btn: "材料メモへ", go: () => openDrillSub("memo") },
+      { t: "自己PRを壁打ちして保存する", h: "Claude の質問に話し言葉で答えると、400字と200字の形にまとまります",
+        done: state.drills.some((d) => d.savedAt), btn: "壁打ちへ", go: () => openDrillSub("drill") },
+      { t: "企業を探して、気になる会社を「進める」", h: "企業タブの「この条件で検索予約する」→「Claude に送る」。候補が並んだら選びます",
+        done: state.companies.some((c) => c.checked), btn: "企業タブへ", go: () => { showTab("companies"); window.scrollTo({ top: 0 }); } }
+    ];
+    const left = steps.filter((x) => !x.done).length;
+    box.hidden = !left;
+    if (!left) return;
+    box.replaceChildren(
+      el("div", { class: "panel-head", style: "border:0;padding:0" }, el("h2", { text: "はじめにやること" }), el("span", { class: "small muted", text: "あと " + left + " つ" })),
+      el("p", { class: "small muted", style: "margin:0", text: "氏名や住所などフォームに入れる情報と、写真・履歴書は、PC の /shukatsu-setup で入れます。ここでは就活の中身を入れていきます。" }),
+      el("ol", null, ...steps.map((x) => el("li", { class: x.done ? "done" : "" },
+        el("span", { class: "st-t", text: x.t }),
+        x.done ? el("span") : el("button", { type: "button", text: x.btn, onclick: x.go }),
+        el("span", { class: "st-h", text: x.h })))));
+  }
+  function renderNow(ap, q, nt, rq) {
+    const tile = (num, lbl, go) => el("button", { type: "button", class: "tile" + (num > 0 ? " hot" : ""), onclick: go },
+      el("span", { class: "num", text: String(num) }), el("span", { class: "lbl", text: lbl }));
+    $("now-tiles").replaceChildren(
+      tile(ap, "承認待ち", () => goTo("approvals")),
+      tile(q, "答える質問", () => goTo("questions")),
+      tile(nt, "未読の通知", () => openBell(true)),
+      el("button", { type: "button", class: "tile", onclick: () => goTo("requests") },
+        el("span", { class: "num", text: String(rq) }), el("span", { class: "lbl", text: "頼んで待ち" })));
+
+    const now = new Date(), soon = now.getTime() + 3 * 864e5;
+    const evs = state.events.map((e) => ({ d: parseDay(e.at), timed: /T\d/.test(str(e.at)), kind: str(e.kind) || "予定", title: str(e.title), co: str(e.company), place: str(e.place) }))
+      .concat(state.companies.filter((c) => c.deadline && isGoing(c))
+        .map((c) => ({ d: parseDay(c.deadline), timed: false, kind: "締切", title: str(c.name) + " の締切", co: "", place: str(c.note) })))
+      .filter((e) => e.d && e.d.getTime() >= now.getTime() - 36e5)
+      .sort((a, b) => a.d - b.d).slice(0, 8);
+    const evBox = $("now-ev");
+    if (!evs.length) empty(evBox, "予約した説明会や面接、締切がここに並びます。");
+    else evBox.replaceChildren(...evs.map((e) => el("div", { class: "ev" },
+      el("span", { class: "d" + (e.d.getTime() < soon ? " soon" : ""), text: dayLabel(e.d, e.timed) }),
+      el("span", null, el("span", { class: "pill " + (e.kind === "締切" ? "s-wait" : "s-go"), text: e.kind }), " ", e.title, e.co ? el("span", { class: "small muted", text: "　" + e.co }) : null),
+      e.place ? el("span", { class: "sub2", text: e.place }) : null)));
+
+    const stBox = $("now-stage");
+    const rows = [["進める予定", state.companies.filter((c) => c.checked && (!c.status || c.status === "候補"))]]
+      .concat(STAGES.map((s) => [s, state.companies.filter((c) => c.status === s)]))
+      .filter(([, list]) => list.length);
+    const out = state.companies.filter((c) => ["見送り", "辞退"].includes(str(c.status)));
+    if (!rows.length && !out.length) empty(stBox, "企業タブで会社にチェックを付けると、ここに段階が出ます。");
+    else stBox.replaceChildren(...rows.map(([s, list]) => el("div", { class: "stage-row" },
+      el("span", null, el("span", { class: "pill " + (STATUS[s] || ""), text: s })),
+      el("span", { class: "names" }, ...list.map((c) => el("span", { text: str(c.name) }))))),
+      ...(out.length ? [el("div", { class: "stage-row muted" }, el("span", { class: "small", text: "見送り・辞退" }),
+        el("span", { class: "names small" }, ...out.map((c) => el("span", { text: str(c.name) }))))] : []));
+
+    const done = state.requests.filter((r) => r.done && !r.canceled && r.result).map((r) => ({ at: r.doneAt, text: str(r.result) }))
+      .concat(state.approvals.filter((a) => a.done && a.decision === "yes").map((a) => ({ at: a.doneAt, text: str(a.kind) + "：" + str(a.title) })))
+      .sort((a, b) => str(b.at).localeCompare(str(a.at))).slice(0, 5);
+    const dBox = $("now-done");
+    if (!done.length) empty(dBox, "まだありません。");
+    else dBox.replaceChildren(...done.map((x) => el("div", { class: "note read" },
+      el("span", { class: "when", text: when(x.at) }), el("span", { text: x.text }), el("span"))));
+  }
+
+  // 会社の行き先：候補（まだ決めていない）／進めている／やめた
+  const isOut = (c) => !!c.dismissed || ["見送り", "辞退"].includes(str(c.status));
+  const isCand = (c) => !isOut(c) && !c.checked && (!c.status || c.status === "候補");
+  const isGoing = (c) => !isOut(c) && !isCand(c);
+  const NEXT = {
+    "候補": "「Claude に送る」で、マイページ登録とESの準備に進みます",
+    "準備中": "Claude が登録・ESの下書きを進めています",
+    "ES確認待ち": "返事タブの承認で、ESを確かめてください",
+    "ES提出済み": "結果を待っています",
+    "説明会予約済み": "説明会に参加",
+    "選考中": "次の選考に向けて準備",
+    "内定": "内定！返事の期限を確かめましょう"
+  };
+  function coName(c, st) {
+    const url = safeUrl(c.url);
+    return el("div", { class: "name", style: "color:var(--ink);font-size:15px" },
+      el("span", { text: str(c.name) }),
+      st ? el("span", { class: "pill " + (STATUS[st] || ""), text: st }) : null,
+      url ? el("a", { href: url, target: "_blank", rel: "noopener", text: "採用ページ" }) : null);
+  }
+  const coMeta = (c) => (c.area || c.deadline || c.note) ? el("div", { class: "meta", text: [c.area, c.deadline ? "締切 " + c.deadline : "", c.note].filter(Boolean).join("　/　") }) : null;
+  function nextEvent(c) {
+    const now = Date.now();
+    const e = state.events.filter((x) => str(x.company) === str(c.name)).map((x) => ({ d: parseDay(x.at), timed: /T\d/.test(str(x.at)), x }))
+      .filter((x) => x.d && x.d.getTime() >= now).sort((a, b) => a.d - b.d)[0];
+    return e ? "：" + dayLabel(e.d, e.timed) + " " + str(e.x.kind || e.x.title) : "";
+  }
+
+  function renderCompanies() {
+    fillCompanySelects();
+    const sg = (c) => c.source === "suggest";
+    const cand = state.companies.filter(isCand).sort((a, b) => sg(b) - sg(a)), going = state.companies.filter(isGoing), out = state.companies.filter(isOut);
+    $("n-cand").textContent = cand.length || ""; $("n-going").textContent = going.length || ""; $("n-out").textContent = out.length || "";
+
+    const box = $("co-list");
+    if (!cand.length) empty(box, state.companies.length ? "いま決める候補はありません。「この条件で検索予約する」で次の会社を探せます。" : "条件を決めて「検索予約する」を押すと、5〜10社を探してここに並べます。");
+    else box.replaceChildren(...cand.map((c) => {
+      const go = el("button", { type: "button", class: "primary", text: "進める" });
+      const no = el("button", { type: "button", class: "no", text: "いらない" });
+      const at = () => new Date().toISOString();
+      go.addEventListener("click", () => write(db.doc("companies/" + c.id), { checked: true, checkedAt: at() }, go));
+      no.addEventListener("click", () => write(db.doc("companies/" + c.id), { dismissed: true, dismissedAt: at() }, no));
+      const nm = coName(c);
+      if (sg(c)) nm.append(el("span", { class: "pill s-done", text: "あなた向け" }));
+      return el("div", { class: "co cand" + (sg(c) ? " sg" : "") }, nm, el("div", { class: "sum", text: str(c.summary) }),
+        sg(c) && c.why ? el("div", { class: "why", text: "向いていそうな理由：" + str(c.why) }) : null, coMeta(c), el("div", { class: "acts" }, go, no));
+    }));
+
+    const gBox = $("go-list");
+    if (!going.length) empty(gBox, "候補で「進める」を押した会社がここに入ります。");
+    else gBox.replaceChildren(...["候補"].concat(STAGES).map((s) => {
+      const list = going.filter((c) => (STAGES.includes(str(c.status)) ? str(c.status) : "候補") === s);
+      if (!list.length) return null;
+      return el("div", { class: "stage-group" },
+        el("h3", { text: s === "候補" ? "進める予定" : s }),
+        ...list.map((c) => el("div", { class: "co cand" }, coName(c), coMeta(c),
+          el("div", { class: "next", text: "次：" + (NEXT[str(c.status) || "候補"] || str(c.status)) + nextEvent(c) }))));
+    }).filter(Boolean));
+
+    const oBox = $("out-list");
+    if (!out.length) empty(oBox, "まだありません。");
+    else oBox.replaceChildren(...out.map((c) => {
+      const back = c.dismissed ? el("button", { type: "button", text: "候補に戻す" }) : null;
+      if (back) back.addEventListener("click", () => write(db.doc("companies/" + c.id), { dismissed: false }, back));
+      return el("div", { class: "co out" },
+        el("div", null, el("span", { text: str(c.name) }), " ", el("span", { class: "pill s-stop", text: c.dismissed ? "いらない" : str(c.status) })),
+        back || el("span"));
+    }));
+  }
+
+  function showCoSub(k) {
+    document.querySelectorAll("[data-cosub]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.cosub === k ? "true" : "false"));
+    for (const s of ["cand", "go", "out"]) $("co-" + s).hidden = s !== k;
+    try { localStorage.setItem("shukatsu-cosub", k); } catch (e) {}
+  }
+  document.querySelectorAll("[data-cosub]").forEach((b) => b.addEventListener("click", () => showCoSub(b.dataset.cosub)));
+  try { const k = localStorage.getItem("shukatsu-cosub"); if (k === "go" || k === "out") showCoSub(k); } catch (e) {}
+
+  function approvalCard(a, open) {
+    const body = str(a.detail);
+    const kids = [
+      el("div", { class: "head" },
+        a.kind ? el("span", { class: "pill s-go", text: str(a.kind) }) : null,
+        el("span", { class: "ttl", text: str(a.title) }),
+        a.company ? el("span", { class: "small muted", text: str(a.company) }) : null),
+      body ? el("div", { class: "body" + (body.length > 160 ? " long" : ""), text: body }) : null
+    ];
+    if (open) {
+      const yes = el("button", { type: "button", class: "yes", text: "○ お願い" });
+      const no = el("button", { type: "button", class: "no", text: "× 見送る" });
+      const ta = el("textarea", { id: "ed-" + a.id, hidden: true, "aria-label": "本文を直す", style: "min-height:220px" });
+      ta.value = body;
+      const edit = body ? el("button", { type: "button", text: "直す" }) : null;
+      if (edit) edit.addEventListener("click", () => {
+        ta.hidden = !ta.hidden;
+        edit.textContent = ta.hidden ? "直す" : "直すのをやめる";
+        yes.textContent = ta.hidden ? "○ お願い" : "○ 直した内容でお願い";
+        if (!ta.hidden) ta.focus();
+      });
+      const decide = (d) => {
+        const data = { decision: d, decidedAt: new Date().toISOString() };
+        const v = ta.value.trim();
+        if (d === "yes" && !ta.hidden && v && v !== body.trim()) { data.detail = v; data.editedAt = data.decidedAt; }
+        return write(db.doc("approvals/" + a.id), data, d === "yes" ? yes : no);
+      };
+      yes.addEventListener("click", () => decide("yes"));
+      no.addEventListener("click", () => decide("no"));
+      kids.push(ta, el("div", { class: "acts" }, yes, edit, no));
+    } else {
+      kids.push(el("div", { class: "acts" },
+        el("span", { class: "stamp" + (a.decision === "yes" ? " ok" : ""), text: a.decision === "yes" ? "承認" : "見送り" }),
+        a.editedAt ? el("span", { class: "small muted", text: "本文を直しました" }) : null,
+        a.done ? el("span", { class: "small muted", text: "実行済み " + when(a.doneAt) }) : (a.decision === "yes" ? el("span", { class: "small muted", text: "「Claude に送る」のあとに実行します" }) : null)));
+    }
+    return el("div", { class: "card" + (open ? " ask" : "") }, ...kids);
+  }
+
+  function renderApprovals() {
+    const open = state.approvals.filter((a) => !a.decision);
+    const done = state.approvals.filter((a) => a.decision);
+    const box = $("ap-list");
+    if (!open.length) empty(box, state.approvals.length ? "いま承認待ちはありません。" : "ES の提出、説明会の予約、メールの送信はここで ○ をもらってから行います。");
+    else box.replaceChildren(...open.map((a) => approvalCard(a, true)));
+    $("ap-past").hidden = !done.length;
+    $("ap-done").replaceChildren(...done.slice(0, 30).map((a) => approvalCard(a, false)));
+  }
+
+  function renderLogins() {
+    const wait = state.companies.filter((c) => c.loginState === "wait" && !isOut(c));
+    $("logins").hidden = !wait.length;
+    $("n-login").textContent = wait.length ? wait.length + "件" : "";
+    $("lg-list").replaceChildren(...wait.map((c) => {
+      const btn = el("button", { type: "button", class: "primary", text: "ログインして保存した" });
+      btn.addEventListener("click", () => write(db.doc("companies/" + c.id), { loginState: "ok", loginAt: new Date().toISOString() }, btn));
+      const url = /^https?:\/\//.test(str(c.loginUrl)) ? str(c.loginUrl) : "";
+      const reset = /^https?:\/\//.test(str(c.resetUrl)) ? str(c.resetUrl) : "";
+      // パスワード再設定の進み具合：sent＝依頼した（合言葉やメール待ち）、mail＝再設定メールが届いた
+      const rs = str(c.resetState);
+      const step = rs === "mail" ? el("span", { class: "pill s-done", text: "再設定メールが届きました " + when(c.mailAt) })
+        : rs === "sent" ? el("span", { class: "pill s-wait", text: "再設定を頼んだ・メール待ち" }) : null;
+      const sent = reset && rs !== "mail" ? el("button", { type: "button", text: rs === "sent" ? "もう一度頼んだ" : "再設定を頼んだ" }) : null;
+      if (sent) sent.addEventListener("click", () => write(db.doc("companies/" + c.id), { resetState: "sent", resetAt: new Date().toISOString() }, sent));
+      return el("div", { class: "card ask" },
+        el("div", { class: "head" },
+          el("span", { class: "pill s-go", text: str(c.name) }),
+          c.loginId ? el("span", { class: "ttl mono", text: "ID " + str(c.loginId) }) : null,
+          step),
+        c.loginNote ? el("div", { class: "body small muted", text: str(c.loginNote) }) : null,
+        c.regMail ? el("div", { class: "body small", text: "登録のメール：" + str(c.regMail) }) : null,
+        el("div", { class: "acts" },
+          reset ? el("a", { href: reset, target: "_blank", rel: "noopener", text: "パスワード再設定を開く" }) : null,
+          // Gmail は差出人の検索をリンクで開ける
+          c.mailFrom ? el("a", { href: "https://mail.google.com/mail/u/0/#search/" + encodeURIComponent("from:" + str(c.mailFrom)), target: "_blank", rel: "noopener", text: "Gmail で探す" }) : null,
+          url ? el("a", { href: url, target: "_blank", rel: "noopener", text: "ログイン画面を開く" }) : null),
+        el("div", { class: "acts" }, sent, btn));
+    }));
+  }
+
+  function renderQuestions() {
+    const open = state.questions.filter((x) => !x.answer);
+    const done = state.questions.filter((x) => x.answer);
+    const box = $("q-list");
+    if (!open.length) empty(box, state.questions.length ? "いま答える質問はありません。" : "設問の書き方で迷うと、ここに質問が並びます。");
+    else box.replaceChildren(...open.map((q) => {
+      const tid = "qa-" + q.id;
+      const ta = el("textarea", { id: tid, placeholder: "思いつくまま書いてOK。箇条書きでも大丈夫です" });
+      const btn = el("button", { type: "button", class: "primary", text: "回答する" });
+      btn.addEventListener("click", () => {
+        const v = ta.value.trim();
+        if (!v) { ta.focus(); return; }
+        write(db.doc("questions/" + q.id), { answer: v, answeredAt: new Date().toISOString() }, btn);
+      });
+      const opts = Array.isArray(q.options) ? q.options.map(str).filter(Boolean) : [];
+      return el("div", { class: "card ask" },
+        el("div", { class: "head" },
+          q.company ? el("span", { class: "pill s-go", text: str(q.company) }) : null,
+          el("span", { class: "ttl", text: str(q.question) })),
+        q.context ? el("div", { class: "body small muted", text: str(q.context) }) : null,
+        opts.length ? el("div", { class: "acts" }, ...opts.map((o) => el("button", { type: "button", text: o, onclick: () => { ta.value = o; ta.focus(); } }))) : null,
+        el("label", { for: tid, class: "small" }, "あなたの答え", ta),
+        el("div", { class: "acts" }, btn));
+    }));
+    $("q-past").hidden = !done.length;
+    $("q-done").replaceChildren(...done.slice(0, 30).map((q) => el("div", { class: "card" },
+      el("div", { class: "head" }, q.company ? el("span", { class: "pill", text: str(q.company) }) : null, el("span", { class: "ttl", text: str(q.question) })),
+      el("div", { class: "body", text: str(q.answer) }))));
+  }
+
+  function renderNotices() {
+    const box = $("nt-list");
+    if (!state.notices.length) return empty(box, "選考のメールや締切の前日のお知らせがここに出ます。");
+    box.replaceChildren(...state.notices.slice(0, 50).map((n) => {
+      const btn = n.read ? null : el("button", { type: "button", text: "既読" });
+      if (btn) btn.addEventListener("click", () => write(db.doc("notices/" + n.id), { read: true }, btn));
+      const tone = { "合格": "s-done", "締切": "s-wait", "選考": "s-go" }[str(n.kind)] || "";
+      return el("div", { class: "note" + (n.read ? " read" : "") },
+        el("span", { class: "when", text: when(n.createdAt) }),
+        el("span", null, n.kind ? el("span", { class: "pill " + tone, text: str(n.kind) }) : null, " ", str(n.text)),
+        btn || el("span"));
+    }));
+  }
+
+  // 予約済み（まだ済んでいない）の頼みごとがあるあいだは、同じボタンを暗くして押せなくする
+  const NEWS_REQ = "進めている会社の新着チェック";
+  function renderReqButtons() {
+    const pending = (t) => state.requests.some((r) => !r.done && str(r.text).trim() === t);
+    for (const [id, t, on, off] of [["co-more", "企業探して", "検索予約済み（探し終わるまで待ってください）", "この条件で検索予約する"],
+      ["co-news", NEWS_REQ, "新着チェック予約済み（調べ終わるまで待ってください）", "進めている会社の新着を調べる予約をする"]]) {
+      const b = $(id), p = pending(t);
+      b.disabled = p; b.textContent = p ? on : off;
+    }
+  }
+  function renderRequests() {
+    renderReqButtons();
+    const box = $("rq-list");
+    if (!state.requests.length) return empty(box, "まだ頼んだことはありません。");
+    box.replaceChildren(...state.requests.slice(0, 50).map((r) => {
+      const btn = r.done ? null : el("button", { type: "button", text: "取り消す" });
+      if (btn) btn.addEventListener("click", () => write(db.doc("requests/" + r.id), { done: true, canceled: true, doneAt: new Date().toISOString() }, btn));
+      const st = r.canceled ? "取り消し" : r.done ? "済み" : "待ち";
+      return el("div", { class: "req" + (r.done ? " read" : "") },
+        el("span", { class: "when", text: when(r.createdAt) }),
+        el("span", null, el("span", { class: "pill " + (r.canceled ? "s-stop" : r.done ? "s-done" : "s-wait"), text: st }), " ", str(r.text)),
+        btn || el("span"),
+        r.result ? el("div", { class: "res", text: str(r.result) }) : null);
+    }));
+  }
+
+  $("rq-quick").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const ta = $("rq-text");
+    ta.value = ta.value.trim() ? ta.value.trim() + "\n" + b.textContent : b.textContent;
+    ta.focus();
+  });
+  enterSends($("rq-text"), $("rq-form"), $("rq-save"));
+  $("rq-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!db || !canWrite) return;
+    const ta = $("rq-text"), btn = $("rq-save"), msg = $("rq-status");
+    const v = ta.value.trim();
+    if (!v) { ta.focus(); return; }
+    btn.disabled = true;
+    try {
+      await addRequest(v);
+      ta.value = "";
+      msg.className = "status-line"; msg.textContent = "追加しました。右上の「Claude に送る」を押すと進めます";
+    } catch (err) {
+      msg.className = "status-line err"; msg.textContent = "送れませんでした。もう一度押してください";
+    }
+    btn.disabled = false;
+  });
+
+  // ---- 練習（ES壁打ち・模擬面接・材料メモ） ----
+  const DRILL_TOPICS = [
+    ["dr-pr", "自己PR（強み）"], ["dr-gk-1", "ガクチカ：いちばん力を入れたこと"], ["dr-gk-2", "ガクチカ：ほかの経験"],
+    ["dr-team", "ガクチカ：チームでの経験"], ["dr-study", "学業・ゼミで学んだこと"], ["dr-axis", "志望動機"],
+    ["dr-job", "職種を選んだ理由"], ["dr-industry", "志望業界への興味"], ["dr-future", "将来像（5年後・10年後）"],
+    ["dr-fail", "苦労・挫折"], ["dr-weak", "弱み"]
+  ];
+  // テーマごとの掘り下げ方（ないテーマは経験を聞く順番で）
+  const DRILL_HINT = {
+    "dr-study": "ゼミ・授業のテーマ、なぜ選んだか、取り組んだこと、学んだこと、仕事でどう活かすか、の順に掘り下げる。",
+    "dr-job": "なぜその職種か、きっかけ、向いていると言える自分の経験、ほかの職種ではない理由、入社後にその職種でやりたいこと、の順に掘り下げる。",
+    "dr-industry": "志望業界を一つ決め、興味を持ったきっかけ、業界のどこに惹かれるか、自分の経験とのつながり、入ってやりたいこと、の順に掘り下げる。感想で終わらせず、具体的な場面で言えるよう聞く。"
+  };
+  const MEMO_FIELDS = [
+    ["axis", "志望の軸", "業界・職種・勤務地・大事にしたいこと・避けたいこと"],
+    ["strength", "強み", "強みと、それが出た場面"],
+    ["weak", "弱み", "弱みと、どう付き合っているか"],
+    ["gk1", "いちばん力を入れたこと", "何に取り組んだか・なぜ・大変だったこと・乗り越え方・結果・学び"],
+    ["study", "ゼミ・研究・授業", "テーマ・役割・大変だったこと・結果・学び"],
+    ["other", "バイト・部活・サークル", "ほかの経験と、そこでの役割"],
+    ["oneword", "一言で答えること", "趣味・特技・自分を一言で・最近気になったニュース"]
+  ];
+  let sample = null, memo = {};
+
+  function memoText() {
+    const t = MEMO_FIELDS.filter(([k]) => str(memo[k]).trim()).map(([k, title]) => "【" + title + "】" + str(memo[k]).trim()).join("\n");
+    return t ? "本人が書いた材料メモ:\n" + t : "";
+  }
+  function drillsText() {
+    const t = state.drills.filter((d) => d.savedAt && d.summary).map((d) => "【" + str(d.topic) + "】" + str(d.summary.draft200 || d.summary.draft400)).join("\n");
+    return t ? "本人が壁打ちで固めた答え:\n" + t : "";
+  }
+  function companyById(id) { return state.companies.find((c) => c.id === id); }
+  function companyText(ctx) {
+    if (!ctx || !ctx.company) return "";
+    return "会社: " + ctx.company + (ctx.summary ? "（" + ctx.summary + "）" : "") + (ctx.url ? " " + ctx.url : "");
+  }
+  // PCの es\ にある過去のES（settings/es の items、theme はテーマのid）。画面には出さず、壁打ちの下敷きにする
+  let esRefs = [];
+  const esFor = (id) => esRefs.filter((r) => r && r.theme === id);
+  function esText(id) {
+    const t = esFor(id).map((r) => "・" + str(r.company) + "「" + str(r.question) + "」" + (r.limit ? "（" + r.limit + "字以内）" : "") + "\n" + str(r.es) + (r.note ? "\n（本人のメモ: " + str(r.note) + "）" : "")).join("\n\n");
+    return t ? "本人が前に書いたES（このテーマに近い設問）:\n" + t : "";
+  }
+  const NO_FAKE = "本人が言っていない経験・数字を作らない。数字があると強くなるところは、だいたいの数を本人に聞く。";
+  // 文章にするときは盛ってよい（本人の了承済み）。ただし盛った部分は【】で囲み、ない事実は作らない
+  const MORI = "ESとして弱いところは、言い方を強くする・意味づけや学びを足す・話の間を推測で埋める、の範囲で盛ってよい。盛った部分（本人の言葉にない表現や推測）は必ず【】で囲む。本人が言っていない数字や経験（人数・割合・役職・実績など）は作らない。";
+
+  function makeChat(p, o) {
+    const q = (k) => $(p + "-" + k);
+    const c = { cur: null, busy: false };
+    c.status = (t, err) => { const m = q("status"); m.className = "status-line" + (err ? " err" : ""); m.textContent = t; };
+    function setBusy(b) { c.busy = b; q("send").disabled = b; q("sum").disabled = b; q("reset").disabled = b; }
+    function renderChat(pending) {
+      const mk = (m) => el("div", { class: "msg " + (m.role === "assistant" ? "q" : "a"), text: m.text });
+      // 古いやりとりは折りたたみ、直近の2件（Claude の質問と自分の答え）だけ見せる
+      const all = c.cur.messages, cut = Math.max(0, all.length - 2);
+      const kids = [];
+      if (cut > 0) {
+        const det = el("details", { class: "older" }, el("summary", { text: "これまでのやりとり（" + cut + "件）" }),
+          el("div", { class: "chat" }, ...all.slice(0, cut).map(mk)));
+        det.open = !!c.olderOpen;
+        det.addEventListener("toggle", () => { c.olderOpen = det.open; });
+        kids.push(det);
+      }
+      kids.push(...all.slice(cut).map(mk));
+      if (pending != null) kids.push(el("div", { class: "msg q", id: p + "-pending", text: pending || "考え中…" }));
+      q("chat").replaceChildren(...kids);
+    }
+    c.persist = async () => {
+      if (!db || !canWrite || !c.cur) return false;
+      const now = new Date().toISOString(), cur = c.cur;
+      const doc = { topic: cur.topic, ctx: cur.ctx || {}, messages: cur.messages, updatedAt: now, createdAt: cur.createdAt || now };
+      if (cur.summary) doc.summary = cur.summary;
+      if (cur.savedAt) doc.savedAt = cur.savedAt;
+      cur.createdAt = doc.createdAt;
+      try { await db.doc(o.coll + "/" + cur.id).set(doc); return true; }
+      catch (e) { c.status("保存できませんでした。もう一度押してください", true); return false; }
+    };
+    c.open = (id, topic, ctx) => {
+      if (c.busy) return;
+      const d = state[o.coll].find((x) => x.id === id);
+      c.cur = d ? { id, topic: topic || str(d.topic), ctx: d.ctx || ctx || {}, messages: Array.isArray(d.messages) ? d.messages.slice() : [], summary: d.summary || null, savedAt: d.savedAt || null, createdAt: d.createdAt }
+                : { id, topic, ctx: ctx || {}, messages: [], summary: null, savedAt: null };
+      q("main").hidden = false;
+      q("title").textContent = c.cur.topic;
+      c.status("");
+      if (o.onOpen) o.onOpen();
+      renderChat(); o.renderSummary(c);
+      if (!c.cur.messages.length) ask();
+    };
+    async function ask() {
+      if (!sample || c.busy) return;
+      setBusy(true);
+      const input = [{ role: "user", content: o.instr(c.cur) + "\n\n" + o.first }]
+        .concat(c.cur.messages.map((m) => ({ role: m.role, content: m.text })));
+      renderChat("");
+      try {
+        const r = await sample(input, { cache: false, onText: ({ text }) => { const el2 = $(p + "-pending"); if (el2) el2.textContent = text; } });
+        c.cur.messages.push({ role: "assistant", text: str(r.text).trim() });
+        renderChat(); await c.persist();
+      } catch (e) {
+        renderChat();
+        c.status(e && e.code === "rate_limited" ? "混み合っています。少し待ってから送ってください" : "Claude から返事がありませんでした。もう一度送ってください", true);
+      }
+      setBusy(false);
+    }
+    q("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const ta = q("text"), v = ta.value.trim();
+      if (!c.cur || c.busy) return;
+      if (!v) { ta.focus(); return; }
+      const last = c.cur.messages[c.cur.messages.length - 1];
+      if (last && last.role === "user") last.text += "\n" + v;
+      else c.cur.messages.push({ role: "user", text: v });
+      ta.value = ""; c.status("");
+      ask();
+    });
+    enterSends(q("text"), q("form"), q("send"));
+    q("reset").addEventListener("click", async () => {
+      if (!c.cur || c.busy) return;
+      c.cur.messages = []; c.cur.summary = null; c.cur.savedAt = null;
+      o.renderSummary(c); if (o.onOpen) o.onOpen(); await c.persist(); ask();
+    });
+    q("sum").addEventListener("click", async () => {
+      if (!c.cur || c.busy || !sample) return;
+      if (c.cur.messages.filter((m) => m.role === "user").length < 2) { c.status("もう少し答えてからにしましょう"); return; }
+      setBusy(true);
+      c.status(o.sumBusy);
+      const log = c.cur.messages.map((m) => (m.role === "assistant" ? "Q: " : "A: ") + m.text).join("\n");
+      try {
+        const r = await sample(o.sumPrompt(c.cur, log), { cache: false, modelTier: "complex" });
+        const t = str(r.text), a = t.indexOf("{"), b = t.lastIndexOf("}");
+        c.cur.summary = Object.assign(o.parse(JSON.parse(t.slice(a, b + 1))), { at: new Date().toISOString() });
+        c.cur.savedAt = o.autoSave ? c.cur.summary.at : null;
+        o.renderSummary(c); if (o.onOpen) o.onOpen(); await c.persist();
+        c.status(o.sumDone);
+      } catch (e) {
+        c.status("うまくまとめられませんでした。もう一度押してください", true);
+      }
+      setBusy(false);
+    });
+    c.refresh = () => {
+      if (!c.cur || c.busy) return;
+      const d = state[o.coll].find((x) => x.id === c.cur.id);
+      if (d && Array.isArray(d.messages) && d.messages.length > c.cur.messages.length) c.open(c.cur.id, c.cur.topic);
+    };
+    return c;
+  }
+
+  const arr = (v) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+  const ulist = (a) => el("ul", null, ...a.map((x) => el("li", { text: x })));
+
+  const drill = makeChat("dr", {
+    coll: "drills",
+    first: "最初の質問をしてください。",
+    instr: (cur) => {
+      const co = cur.ctx && cur.ctx.company, es = !co && esFor(cur.id).length;
+      return "あなたは就活のES壁打ち相手です。テーマ「" + cur.topic + "」について、学生本人から話を引き出し、ESに使える材料を一緒に磨きます。\n" +
+        "ルール:\n- 質問は一度に一つ、短く（2文以内）。日本語の、やわらかい です・ます調。\n" +
+        (es ? "- 下の「前に書いたES」を踏まえて、どの会社の設問にも使える形に磨く。書いてあることは聞き直さず、弱いところ（具体的な場面・本人の行動・数字・学び）から一つずつ聞く。\n" : co ?"- この会社を志望する理由を、本人の志望軸・経験と会社の特徴をつないで掘り下げる。会社について知っていること・調べたこと、説明会などで感じたことも聞く。最後のほうで、面接で使える逆質問も一緒に考える。\n"
+            : "- " + (DRILL_HINT[cur.id] || "動機（なぜ）、具体的な場面、自分が取った行動、困難と工夫、数字で表せる結果、学びと仕事での活かし方、の順に掘り下げる。") + "\n") +
+        "- 答えがあいまいなら、具体例か数字を一つだけ求める。良い点は一言ほめる。\n- " + NO_FAKE + "\n" +
+        "- 材料がそろったら（6〜8往復が目安）、「まとめる」ボタンを押すよう一言すすめる。\n" +
+        "- 前置きや見出しは書かず、一言のコメントと質問だけを書く。\n\n" +
+        [companyText(cur.ctx), co ? "" : esText(cur.id), memoText(), co ? drillsText() : ""].filter(Boolean).join("\n\n");
+    },
+    sumBusy: "まとめています…",
+    sumDone: "まとめました。直したいところを直して「これで保存」",
+    sumPrompt: (cur, log) => {
+      const co = cur.ctx && cur.ctx.company, es = co ? "" : esText(cur.id);
+      return "以下は就活ESのテーマ「" + cur.topic + "」についての壁打ちの記録です（Q が聞き手、A が学生本人）。\n" +
+        "facts は本人の発言（A）と前に書いたESだけを根拠にする。draft400 と draft200 では、" + MORI + "\n" +
+        (es ? "前に書いたESの良いところは残し、特定の会社名は入れずにどの会社でも使える形にする。\n" : "") +
+        "次の形の JSON だけを返してください。\n" +
+        '{"facts":["ESに使える事実を1行ずつ、本人の言葉に近く"],"draft400":"400字前後のES用の文章（です・ます調、結論から。盛った部分は【】で囲む）","draft200":"200字前後に縮めたもの（同じく【】）","missing":["まだ弱い点や聞けていないこと。数字があると強くなる点はここに"]' +
+        (co ? ',"reverse":["面接で使える逆質問を3〜5個。調べればわかることは避ける"]' : "") + "}\n\n" +
+        (co ? companyText(cur.ctx) + "\n\n" : "") + (es ? es + "\n\n" : "") + "記録:\n" + log;
+    },
+    parse: (j) => ({ facts: arr(j.facts), draft400: str(j.draft400), draft200: str(j.draft200), missing: arr(j.missing), reverse: arr(j.reverse) }),
+    onOpen: () => renderDrillTopics(),
+    renderSummary: (c) => {
+      const box = $("dr-summary"), sm = c.cur.summary;
+      if (!sm) { box.hidden = true; return; }
+      box.hidden = false;
+      const t4 = el("textarea", { id: "dr-d400", style: "min-height:180px" }); t4.value = str(sm.draft400);
+      const t2 = el("textarea", { id: "dr-d200", style: "min-height:110px" }); t2.value = str(sm.draft200);
+      const n4 = el("span", { class: "mono small muted", text: t4.value.length + "字" });
+      const n2 = el("span", { class: "mono small muted", text: t2.value.length + "字" });
+      t4.addEventListener("input", () => { n4.textContent = t4.value.length + "字"; });
+      t2.addEventListener("input", () => { n2.textContent = t2.value.length + "字"; });
+      const save = el("button", { type: "button", class: "yes", text: "これで保存" });
+      save.addEventListener("click", async () => {
+        c.cur.summary = Object.assign({}, sm, { draft400: t4.value.trim(), draft200: t2.value.trim() });
+        c.cur.savedAt = new Date().toISOString();
+        save.disabled = true;
+        if (await c.persist()) { renderDrillTopics(); c.status("保存しました。ESを書くときにこのまとめを使います"); box.querySelector(".head").append(el("span", { class: "stamp ok", text: "保存済み" })); }
+        save.disabled = false;
+      });
+      const miss = arr(sm.missing), rev = arr(sm.reverse);
+      box.replaceChildren(
+        el("div", { class: "head" }, el("span", { class: "ttl", text: "まとめ" }), c.cur.savedAt ? el("span", { class: "stamp ok", text: "保存済み" }) : null),
+        el("h3", { text: "使える事実" }), ulist(arr(sm.facts)),
+        el("p", { class: "small muted", style: "margin:0", text: "【】は Claude が盛ったところです。いらなければ消し、残すなら【】ごとそのままで大丈夫です（提出のときに【】だけ外します）" }),
+        el("label", { for: "dr-d400" }, el("span", null, "400字版 ", n4), t4),
+        el("label", { for: "dr-d200" }, el("span", null, "200字版 ", n2), t2),
+        rev.length ? el("h3", { text: "逆質問の候補" }) : null, rev.length ? ulist(rev) : null,
+        miss.length ? el("h3", { text: "まだ弱いところ（続けて答えると良くなります）" }) : null, miss.length ? ulist(miss) : null,
+        el("div", { class: "acts" }, save));
+    }
+  });
+  const mock = makeChat("mk", {
+    coll: "mocks",
+    first: "面接を始めてください。最初のあいさつと1問目だけを書いてください。",
+    autoSave: true,
+    instr: (cur) => {
+      const ctx = cur.ctx || {};
+      return "あなたは" + (ctx.company || "一般的な日本企業") + "の" + str(ctx.kind || "一次面接") + "の面接官です。就活生（大学生）の模擬面接をします。\n" +
+        "ルール:\n- 面接官として自然な口調で、質問は一度に一つ。講評やアドバイスは途中で言わない。\n" +
+        "- 答えに対して、必要なら1回は深掘りする（なぜ・具体的には・ほかの選択肢は）。\n" +
+        "- 自己紹介、ガクチカ、自己PR、志望動機、弱み、逆質問など、面接の種類に合う流れで8問ほど聞く。\n" +
+        "- 8問ほど終えたら、面接を締めくくり、「講評をもらう」ボタンを押すよう一言伝える。\n" +
+        "- 学生に作り話を勧めない。\n\n" +
+        [companyText(ctx), drillsText(), memoText()].filter(Boolean).join("\n\n");
+    },
+    sumBusy: "講評を書いています…",
+    sumDone: "講評ができました。面接準備（頼むタブの「面接準備して」）のときに、これも使います",
+    sumPrompt: (cur, log) => "以下は就活の模擬面接の記録です（Q が面接官、A が学生）。" + str((cur.ctx || {}).company) + " " + str((cur.ctx || {}).kind) + "\n" +
+      "学生の答えを講評し、次の形の JSON だけを返してください。学生の発言にないことは書かない。\n" +
+      '{"overall":"全体の印象を一言","good":["良かった点"],"improve":["直すと良くなる点。どの答えのどこを、どう直すか"],"practice":["次に練習するとよい質問"]}\n\n記録:\n' + log,
+    parse: (j) => ({ overall: str(j.overall), good: arr(j.good), improve: arr(j.improve), practice: arr(j.practice) }),
+    onOpen: () => renderMocks(),
+    renderSummary: (c) => {
+      const box = $("mk-summary"), sm = c.cur.summary;
+      if (!sm) { box.hidden = true; return; }
+      box.hidden = false;
+      box.replaceChildren(
+        el("div", { class: "head" }, el("span", { class: "ttl", text: "講評" }), el("span", { class: "small muted", text: sm.overall })),
+        el("h3", { text: "良かった点" }), ulist(arr(sm.good)),
+        el("h3", { text: "直すと良くなる点" }), ulist(arr(sm.improve)),
+        arr(sm.practice).length ? el("h3", { text: "次に練習するとよい質問" }) : null, arr(sm.practice).length ? ulist(arr(sm.practice)) : null);
+    }
+  });
+
+  function renderDrillTopics() {
+    const box = $("dr-topics"), cur = drill.cur;
+    box.replaceChildren(...DRILL_TOPICS.map(([id, topic]) => {
+      const d = state.drills.find((x) => x.id === id);
+      return el("button", { type: "button", class: d && d.savedAt ? "saved" : null, "aria-pressed": cur && cur.id === id ? "true" : "false",
+        text: topic, onclick: () => drill.open(id, topic) });
+    }));
+  }
+  // 模擬面接：面接中は始める欄と一覧を隠し、面接だけを見せる
+  const MK_KINDS = [["一次（人事）", "一次面接（人事）"], ["二次（現場）", "二次面接（現場の社員）"], ["最終（役員）", "最終面接（役員）"], ["グループ", "グループ面接"]];
+  let mkKind = MK_KINDS[0][1];
+  function renderMocks() {
+    const on = !!mock.cur, list = state.mocks;
+    $("mk-start").hidden = on || !sample;
+    $("mk-past").hidden = on || !list.length;
+    $("mk-kinds").replaceChildren(...MK_KINDS.map(([label, v]) => el("button", { type: "button", "aria-pressed": v === mkKind ? "true" : "false", text: label,
+      onclick: () => { mkKind = v; renderMocks(); } })));
+    $("mk-list").replaceChildren(...list.slice(0, 30).map((m) => el("button", { type: "button", class: "note", style: "width:100%;text-align:left;color:inherit;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;padding:8px 0",
+      onclick: () => mock.open(m.id, str(m.topic)) },
+      el("span", { class: "when", text: when(m.createdAt) }), el("span", { text: str(m.topic) }),
+      m.summary ? el("span", { class: "pill s-done", text: "講評あり" }) : el("span", { class: "small muted", text: "途中" }))));
+  }
+  $("mk-close").addEventListener("click", () => {
+    if (mock.busy) return;
+    mock.cur = null; $("mk-main").hidden = true; renderMocks();
+  });
+  function fillCompanySelects() {
+    const opts = (first) => [el("option", { value: "", text: first })].concat(state.companies.filter(isGoing).map((c) => el("option", { value: c.id, text: str(c.name) })));
+    for (const [id, first] of [["mk-co", "会社を決めない（よくある面接）"]]) {
+      const s2 = $(id), v = s2.value;
+      s2.replaceChildren(...opts(first));
+      s2.value = v;
+    }
+  }
+  // 材料メモ：項目ごとにたたみ、見出しの横に「書いた／まだ」と1行目を出す。書くと少し待って自動保存
+  let memoTimer = null;
+  async function saveMemo(k, v, mark) {
+    if (!db || !canWrite) return;
+    const data = Object.assign({}, memo, { [k]: v, savedAt: new Date().toISOString() });
+    delete data.id;
+    try { await db.doc("settings/materials").set(data); memo = data; mark.textContent = "保存しました"; renderMemoHead(); }
+    catch (err) { mark.textContent = "保存できませんでした。少しして書き直してください"; }
+  }
+  function renderMemoHead() {
+    renderStart();
+    const n = MEMO_FIELDS.filter(([k]) => str(memo[k]).trim()).length;
+    $("memo-count").textContent = n + " / " + MEMO_FIELDS.length + " 書いた";
+    for (const [k] of MEMO_FIELDS) {
+      const d = $("memo-d-" + k);
+      if (!d) continue;
+      const v = str(memo[k]).trim();
+      d.querySelector(".memo-state").className = "memo-state pill " + (v ? "s-done" : "");
+      d.querySelector(".memo-state").textContent = v ? "書いた" : "まだ";
+      d.querySelector(".memo-peek").textContent = v ? v.split("\n")[0] : "";
+    }
+  }
+  function renderMemo() {
+    $("memo-fields").replaceChildren(...MEMO_FIELDS.map(([k, title, hint]) => {
+      const ta = el("textarea", { id: "memo-" + k, placeholder: hint, "aria-label": title }); ta.value = str(memo[k]);
+      const mark = el("span", { class: "small muted" });
+      ta.addEventListener("input", () => {
+        mark.textContent = "書いています…";
+        clearTimeout(memoTimer);
+        memoTimer = setTimeout(() => saveMemo(k, ta.value.trim(), mark), 1000);
+      });
+      ta.addEventListener("blur", () => { if (ta.value.trim() !== str(memo[k]).trim()) { clearTimeout(memoTimer); saveMemo(k, ta.value.trim(), mark); } });
+      return el("details", { class: "memo-item", id: "memo-d-" + k },
+        el("summary", null, el("span", { class: "memo-ttl", text: title }), el("span", { class: "memo-state pill" }), el("span", { class: "memo-peek" })),
+        el("p", { class: "small muted", style: "margin:0", text: hint }), ta, mark);
+    }));
+    renderMemoHead();
+  }
+
+  $("mk-start").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const c = companyById($("mk-co").value), kind = mkKind;
+    const ctx = c ? { companyId: c.id, company: str(c.name), summary: str(c.summary), url: str(c.url), kind } : { kind };
+    mock.open("mk-" + Date.now(), (c ? str(c.name) : "よくある面接") + "・" + kind, ctx);
+  });
+  document.querySelectorAll("#drills .seg button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("#drills .seg button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    for (const k of ["drill", "mock", "memo", "kanpe"]) $("sub-" + k).hidden = k !== b.dataset.sub;
+  }));
+
+  // カンペ（notes）：Claude が書いた面接メモ。## は見出し、> は話す答え、- は箇条書きとして読みやすく出す
+  // 「11-25 本人：…」「方針：…」のような作業メモの行は、見出しごとに畳んで最後に置く
+  const KP_META = /^\s*-\s*(\d{1,2}-\d{1,2}\s|本音|方針|注意|古い案)/;
+  function kanpeBody(text) {
+    const box = el("div", { class: "kp-body" });
+    let meta = [];
+    const flush = () => {
+      if (meta.length) box.append(el("details", { class: "kp-meta" },
+        el("summary", { text: "作業メモ（" + meta.length + "）" }),
+        ...meta.map(t => el("p", { class: "pt", text: "・" + t }))));
+      meta = [];
+    };
+    for (const raw of str(text).split("\n")) {
+      const line = raw.trimEnd();
+      if (!line.trim() || /^#\s/.test(line)) continue;
+      if (/^##\s/.test(line)) { flush(); box.append(el("h3", { text: line.replace(/^##\s*/, "") })); }
+      else if (KP_META.test(line)) meta.push(line.replace(/^\s*-\s*/, ""));
+      else if (/^>\s?/.test(line)) box.append(el("p", { class: "ans", text: line.replace(/^>\s?/, "") }));
+      else if (/^\s*(-|\d+\.)\s/.test(line)) box.append(el("p", { class: "pt", text: "・" + line.replace(/^\s*(-|\d+\.)\s*/, "") }));
+      else box.append(el("p", { text: line }));
+    }
+    flush();
+    return box;
+  }
+  function renderNotes() {
+    const box = $("kp-list"), list = state.notes;
+    if (!list.length) return empty(box, "まだありません。頼むタブで「面接準備して」と頼むと、会社ごとのカンペをここに入れます。");
+    box.replaceChildren(...list.map((n, i) => {
+      const d = el("details", { class: "memo-item" },
+        el("summary", null, el("span", { class: "memo-ttl", text: str(n.title) }),
+          n.company ? el("span", { class: "pill s-go", text: str(n.company) }) : el("span"),
+          el("span", { class: "memo-peek", text: n.updatedAt ? "更新 " + when(n.updatedAt) : "" })),
+        kanpeBody(n.body));
+      if (i === 0) d.open = true;
+      return d;
+    }));
+  }
+
+  function renderDrills() { renderDrillTopics(); drill.refresh(); }
+  function renderMockList() { renderMocks(); mock.refresh(); }
+
+  const TABS = ["now", "companies", "inbox", "drills", "requests"];
+  // 返事タブの中の見出しへ直接飛ぶ（承認・質問）
+  function goTo(name) {
+    if (name === "approvals" || name === "questions") {
+      showTab("inbox");
+      $(name).scrollIntoView({ block: "start" });
+    } else { showTab(name); window.scrollTo({ top: 0 }); }
+  }
+  function openBell(on) {
+    const pop = $("bell-pop"), b = $("bell");
+    pop.hidden = !on;
+    b.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) window.scrollTo({ top: 0 });
+  }
+  $("bell").addEventListener("click", (e) => { e.stopPropagation(); openBell($("bell-pop").hidden); });
+  $("bell-pop").addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", () => { if (!$("bell-pop").hidden) openBell(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("bell-pop").hidden) { openBell(false); $("bell").focus(); } });
+  $("nt-allread").addEventListener("click", async () => {
+    const btn = $("nt-allread");
+    const list = state.notices.filter((n) => !n.read);
+    if (!db || !canWrite || !list.length) return;
+    btn.disabled = true;
+    for (const n of list) if (!(await write(db.doc("notices/" + n.id), { read: true }, null))) break;
+    btn.disabled = false;
+  });
+  function showTab(name, focus) {
+    if (name === "approvals" || name === "questions") name = "inbox";
+    if (!TABS.includes(name)) name = "now";
+    for (const t of TABS) {
+      const on = t === name;
+      $(t).hidden = !on;
+      const b = document.querySelector('[data-tab="' + t + '"]');
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    }
+    try { localStorage.setItem("shukatsu-tab", name); } catch (e) {}
+    checkNow();
+  }
+
+  // 送る：PCの Claude Code が起動中ならコメントで今すぐ届け、いなければ予約にしてクラウドに回す
+  let comments = null, nowLive = false;
+  async function checkNow() {
+    let st = "off";
+    try {
+      if (!comments && window.claude && claude.use) comments = await claude.use("comments");
+      if (comments) st = await comments.canSendToClaude();
+    } catch (e) { st = "off"; }
+    nowLive = st === "available";
+    const note = $("go-note");
+    note.className = "small muted live" + (nowLive ? " on" : "");
+    note.textContent = nowLive ? "PCの Claude Code 起動中：押すと、すぐまとめて進めます"
+      : "PCは起動していません：押すと予約になります（クラウドのルーチンがあれば、Webで済む分を先に進めます）";
+  }
+  async function addRequest(text) {
+    if (state.requests.some((r) => !r.done && str(r.text).trim() === text)) return;
+    const now = new Date();
+    await db.doc("requests/rq-" + now.getTime()).set({ text, done: false, createdAt: now.toISOString() });
+  }
+
+  // 右上の「Claude に送る」：各タブにたまっているものをまとめて頼む
+  function pendingSummary() {
+    const rq = state.requests.filter((r) => !r.done);
+    const co = state.companies.filter((c) => c.checked && (!c.status || c.status === "候補" || c.status === "準備中"));
+    const ap = state.approvals.filter((a) => a.decision && !a.done);
+    const qa = state.questions.filter((q) => q.answer && !q.usedAt);
+    const dr = state.drills.filter((d) => d.savedAt && (!d.importedAt || d.importedAt < d.savedAt));
+    const parts = [];
+    if (rq.length) parts.push("頼むの予約" + rq.length + "件（" + rq.map((r) => str(r.text).split("\n")[0]).slice(0, 5).join("／") + "）");
+    if (co.length) parts.push("チェックした会社" + co.length + "社");
+    if (ap.length) parts.push("承認・見送りを決めたもの" + ap.length + "件");
+    if (qa.length) parts.push("答えた質問" + qa.length + "件");
+    if (dr.length) parts.push("保存した壁打ち" + dr.length + "件");
+    return parts;
+  }
+  $("go").addEventListener("click", async () => {
+    if (!db || !canWrite) return;
+    const btn = $("go"), note = $("go-note");
+    const parts = pendingSummary();
+    btn.disabled = true;
+    try {
+      if (nowLive && comments) {
+        try {
+          const anchor = await comments.anchorFor(btn);
+          await comments.sendToClaude({ anchor, text: "【就活デスクから】就活進めて。予約やって・壁打ち取り込んで・メールチェックも合わせて。" +
+            (parts.length ? "\nたまっているもの：" + parts.join("、") : "\n（画面上はたまっているものなし。メールと締切の確認だけ）") });
+          note.className = "small muted live on";
+          note.textContent = "送りました。PCの Claude Code が全部進めます。返事はコメント欄に";
+          setTimeout(() => { btn.disabled = false; }, 60000);
+          return;
+        } catch (err) {
+          if (err && err.code === "rate_limited") { note.textContent = "続けて押しすぎです。少し待ってください"; btn.disabled = false; return; }
+        }
+      }
+      await addRequest("就活進めて");
+      note.className = "small muted live";
+      note.textContent = "PCの Claude Code が起動していないので、予約しました。クラウドのルーチンがあれば、Webで済む分（企業探し・メール確認など）を先に進めます。マイページ登録・ES・提出は、PCが起動したときに行います";
+    } catch (err) {
+      note.textContent = "送れませんでした。もう一度押してください";
+    }
+    btn.disabled = false;
+  });
+  setInterval(() => { if (!document.hidden) checkNow(); }, 30000);
+  document.querySelectorAll(".tabs button").forEach((b) => {
+    b.addEventListener("click", () => { showTab(b.dataset.tab); window.scrollTo({ top: 0 }); });
+    b.addEventListener("keydown", (e) => {
+      const i = TABS.indexOf(b.dataset.tab);
+      if (e.key === "ArrowRight") { e.preventDefault(); showTab(TABS[(i + 1) % TABS.length], true); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); showTab(TABS[(i + TABS.length - 1) % TABS.length], true); }
+    });
+  });
+  (function () {
+    let first = location.hash.slice(1);
+    if (first === "approvals" || first === "questions") { goTo(first); return; }
+    if (!TABS.includes(first)) { try { first = localStorage.getItem("shukatsu-tab") || ""; } catch (e) { first = ""; } }
+    showTab(first);
+  })();
+
+  function listen(name, render) {
+    db.collection(name).orderBy("createdAt", "desc").limit(200).onSnapshot((snap) => {
+      state[name] = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+      render(); renderTally();
+      if (!snap.metadata.fromCache) { loaded.add(name); if (loaded.size >= 8) { clearTimeout(timer); setSync("最新の状態です"); } }
+    }, () => setSync("データを読めませんでした。ページを開き直してください", true));
+  }
+  const loaded = new Set();
+  let timer = null;
+
+  $("cond").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!db || !canWrite) return;
+    const btn = $("cond-save"), msg = $("cond-status");
+    btn.disabled = true;
+    try {
+      await db.doc("settings/conditions").set({
+        genre: $("c-genre").value.trim(), area: $("c-area").value.trim(), keyword: $("c-word").value.trim(),
+        savedAt: new Date().toISOString()
+      });
+      await addRequest("企業探して");
+      setCondText();
+      $("cond").hidden = true; $("cond-edit").textContent = "変える";
+      coStatus("条件を保存しました。右上の「Claude に送る」を押すと、この条件で探します");
+    } catch (err) {
+      msg.className = "status-line err"; msg.textContent = "保存できませんでした。もう一度押してください";
+    }
+    btn.disabled = false;
+  });
+  function setCondText() {
+    const t = [$("c-genre").value.trim(), $("c-area").value.trim(), $("c-word").value.trim()].filter(Boolean).join(" / ");
+    $("cond-text").textContent = t || "まだ決めていません";
+    renderStart();
+    return !!t;
+  }
+  function coStatus(t, err) { const m = $("co-status"); m.className = "status-line" + (err ? " err" : ""); m.textContent = t; }
+  $("cond-edit").addEventListener("click", () => {
+    const f = $("cond");
+    f.hidden = !f.hidden;
+    $("cond-edit").textContent = f.hidden ? "変える" : "閉じる";
+    if (!f.hidden) $("c-genre").focus();
+  });
+  $("co-more").addEventListener("click", async () => {
+    if (!db || !canWrite) return;
+    if (!setCondText()) { $("cond").hidden = false; $("cond-edit").textContent = "閉じる"; $("c-genre").focus(); coStatus("先に条件を入れて保存してください"); return; }
+    const btn = $("co-more");
+    btn.disabled = true;
+    try { await addRequest("企業探して"); coStatus("検索を予約しました。右上の「Claude に送る」（またはクラウドのルーチン）で、まだ出ていない会社を探します"); }
+    catch (err) { coStatus("予約できませんでした。もう一度押してください", true); btn.disabled = false; }
+  });
+  $("co-news").addEventListener("click", async () => {
+    if (!db || !canWrite) return;
+    const btn = $("co-news");
+    btn.disabled = true;
+    try { await addRequest(NEWS_REQ); coStatus("新着チェックを予約しました。応募できるものは返事タブの承認に出します"); }
+    catch (err) { coStatus("予約できませんでした。もう一度押してください", true); btn.disabled = false; }
+  });
+  $("co-add-open").addEventListener("click", () => {
+    const f = $("co-add");
+    f.hidden = !f.hidden;
+    if (!f.hidden) $("add-name").focus();
+  });
+  $("co-add").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!db || !canWrite) return;
+    const name = $("add-name").value.trim(), btn = $("add-save");
+    if (!name) { $("add-name").focus(); return; }
+    if (state.companies.some((c) => str(c.name).trim() === name)) { coStatus("その会社はもう入っています"); return; }
+    const now = new Date();
+    btn.disabled = true;
+    try {
+      await db.doc("companies/co-self-" + now.getTime()).set({
+        name, url: $("add-url").value.trim(), note: $("add-note").value.trim(), summary: "",
+        status: "候補", checked: true, checkedAt: now.toISOString(), source: "self", createdAt: now.toISOString()
+      });
+      for (const id of ["add-name", "add-url", "add-note"]) $(id).value = "";
+      $("co-add").hidden = true;
+      coStatus("「" + name + "」を足しました。「進めている」に入っています");
+    } catch (err) { coStatus("足せませんでした。もう一度押してください", true); }
+    btn.disabled = false;
+  });
+
+  (function () {
+    const h = $("howto");
+    try { if (localStorage.getItem("shukatsu-howto") === "open") h.open = true; } catch (e) {}
+    h.addEventListener("toggle", () => { try { localStorage.setItem("shukatsu-howto", h.open ? "open" : "closed"); } catch (e) {} });
+  })();
+
+  async function start() {
+    renderTally(); renderDrillTopics(); renderMemo(); fillCompanySelects();
+    db = await claude.use("db");
+    if (!db) { setSync("データを読めません。claude.ai にサインインして開いてください", true); $("cond-save").disabled = true; $("rq-save").disabled = true; $("go").disabled = true; return; }
+    try {
+      const user = await claude.use("user");
+      if (user) { const c = await user.can("data.write"); if (c === false) { canWrite = false; $("cond-save").disabled = true; $("rq-save").disabled = true; } }
+    } catch (e) {}
+    timer = setTimeout(() => setSync("まだ読み込めていません。表示が古いかもしれません", true), 10000);
+    db.doc("settings/conditions").get().then((s) => {
+      if (s.exists) {
+        const d = s.data();
+        $("c-genre").value = str(d.genre); $("c-area").value = str(d.area); $("c-word").value = str(d.keyword);
+        if (d.savedAt) $("cond-status").textContent = "前回の保存 " + when(d.savedAt);
+      }
+      if (!setCondText()) { $("cond").hidden = false; $("cond-edit").textContent = "閉じる"; }
+    }).catch(() => {});
+    listen("companies", () => { renderCompanies(); renderLogins(); });
+    listen("approvals", renderApprovals);
+    listen("questions", renderQuestions);
+    listen("notices", renderNotices);
+    listen("requests", renderRequests);
+    listen("drills", renderDrills);
+    listen("mocks", renderMockList);
+    listen("events", renderCompanies);
+    listen("notes", renderNotes);
+    db.doc("settings/materials").get().then((s2) => { if (s2.exists) { memo = s2.data(); renderMemo(); if (memo.savedAt) $("memo-status").textContent = "　前回の保存 " + when(memo.savedAt); } }).catch(() => {});
+    db.doc("settings/es").get().then((s3) => { if (s3.exists) esRefs = Array.isArray(s3.data().items) ? s3.data().items : []; }).catch(() => {});
+    sample = await claude.use("sample");
+    if (!sample) { $("dr-off").hidden = false; for (const id of ["dr-topics", "mk-start"]) $(id).hidden = true; }
+    renderMocks();
+  }
+  if (window.claude && claude.use) start();
+  else { renderTally(); setSync("claude.ai で開くと使えます", true); }
+})();
+</script>
+
+</body></html>
+</body>
+</html>
