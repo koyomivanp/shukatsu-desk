@@ -163,6 +163,17 @@ select { font: inherit; color: var(--ink); background: var(--paper); border: 1px
 .bell-pop .panel-head { position: sticky; top: -8px; background: var(--sheet); padding-top: 6px; }
 .bell-pop .note:last-child { border-bottom: 0; }
 
+/* いま：はじめにやること（全部済むと消える） */
+.start { background: var(--sheet); border: 1px solid var(--accent); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; }
+.start h2 { font-size: 17px; }
+.start ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: st; }
+.start li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; counter-increment: st; }
+.start li::before { content: counter(st); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--accent-wash); color: var(--accent); font-family: var(--font-data); font-size: 13px; font-weight: 500; }
+.start li.done::before { content: "✓"; background: var(--good-wash); color: var(--good); }
+.start li.done .st-t { color: var(--ink-soft); text-decoration: line-through; }
+.start .st-t { font-weight: 700; font-size: 14.5px; }
+.start .st-h { grid-column: 2 / -1; font-size: 13px; color: var(--ink-soft); }
+.start li button { font-size: 13px; padding: 3px 12px; }
 /* いま：今の就活のまとめ */
 .now-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .tile { display: grid; gap: 2px; text-align: left; padding: 10px 14px; background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; }
@@ -275,6 +286,7 @@ input, input[type=text], textarea, select { font-size: 16px; }
   </div>
 
     <section class="panel" id="now" role="tabpanel" aria-labelledby="t-now">
+      <div class="start" id="start" hidden></div>
       <div class="now-tiles" id="now-tiles"></div>
       <div class="panel-head"><h2>次の予定</h2><span class="small muted">説明会・面接・締切を近い順に</span></div>
       <div id="now-ev"><p class="empty">予約した説明会や面接、締切がここに並びます。</p></div>
@@ -511,6 +523,7 @@ input, input[type=text], textarea, select { font-size: 16px; }
     $("bell").setAttribute("aria-label", nt ? "通知（未読 " + nt + "件）" : "通知");
     $("nt-allread").hidden = !nt;
     renderNow(ap, q, nt, rq);
+    renderStart();
   }
 
   // ---- いま（まとめ） ----
@@ -528,6 +541,34 @@ input, input[type=text], textarea, select { font-size: 16px; }
     return withTime ? t + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") : t;
   }
   const STAGES = ["準備中", "ES確認待ち", "ES提出済み", "説明会予約済み", "選考中", "内定"];
+  // はじめにやること：上から順に。済んだものは自動でチェックが付き、全部済むと消える
+  function openDrillSub(k) { showTab("drills"); const b = document.querySelector('#drills .seg [data-sub="' + k + '"]'); if (b) b.click(); window.scrollTo({ top: 0 }); }
+  function renderStart() {
+    const box = $("start");
+    if (!box || !db) return;
+    const memoN = MEMO_FIELDS.filter(([k]) => str(memo[k]).trim()).length;
+    const steps = [
+      { t: "探す条件を入れる", h: "業界・場所・仕事で大事にしたいことを一言ずつ。あとから変えられます",
+        done: !!($("c-genre").value.trim() || $("c-area").value.trim() || $("c-word").value.trim()), btn: "企業タブへ",
+        go: () => { showTab("companies"); $("cond").hidden = false; $("cond-edit").textContent = "閉じる"; $("c-genre").focus(); } },
+      { t: "材料メモを3つ以上書く", h: "志望の軸・強み・いちばん力を入れたことなど。箇条書きでOK。ESはここにあることだけで書きます",
+        done: memoN >= 3, btn: "材料メモへ", go: () => openDrillSub("memo") },
+      { t: "自己PRを壁打ちして保存する", h: "Claude の質問に話し言葉で答えると、400字と200字の形にまとまります",
+        done: state.drills.some((d) => d.savedAt), btn: "壁打ちへ", go: () => openDrillSub("drill") },
+      { t: "企業を探して、気になる会社を「進める」", h: "企業タブの「この条件で検索予約する」→「Claude に送る」。候補が並んだら選びます",
+        done: state.companies.some((c) => c.checked), btn: "企業タブへ", go: () => { showTab("companies"); window.scrollTo({ top: 0 }); } }
+    ];
+    const left = steps.filter((x) => !x.done).length;
+    box.hidden = !left;
+    if (!left) return;
+    box.replaceChildren(
+      el("div", { class: "panel-head", style: "border:0;padding:0" }, el("h2", { text: "はじめにやること" }), el("span", { class: "small muted", text: "あと " + left + " つ" })),
+      el("p", { class: "small muted", style: "margin:0", text: "氏名や住所などフォームに入れる情報と、写真・履歴書は、PC の /shukatsu-setup で入れます。ここでは就活の中身を入れていきます。" }),
+      el("ol", null, ...steps.map((x) => el("li", { class: x.done ? "done" : "" },
+        el("span", { class: "st-t", text: x.t }),
+        x.done ? el("span") : el("button", { type: "button", text: x.btn, onclick: x.go }),
+        el("span", { class: "st-h", text: x.h })))));
+  }
   function renderNow(ap, q, nt, rq) {
     const tile = (num, lbl, go) => el("button", { type: "button", class: "tile" + (num > 0 ? " hot" : ""), onclick: go },
       el("span", { class: "num", text: String(num) }), el("span", { class: "lbl", text: lbl }));
@@ -560,8 +601,8 @@ input, input[type=text], textarea, select { font-size: 16px; }
     else stBox.replaceChildren(...rows.map(([s, list]) => el("div", { class: "stage-row" },
       el("span", null, el("span", { class: "pill " + (STATUS[s] || ""), text: s })),
       el("span", { class: "names" }, ...list.map((c) => el("span", { text: str(c.name) }))))),
-      out.length ? el("div", { class: "stage-row muted" }, el("span", { class: "small", text: "見送り・辞退" }),
-        el("span", { class: "names small" }, ...out.map((c) => el("span", { text: str(c.name) })))) : null);
+      ...(out.length ? [el("div", { class: "stage-row muted" }, el("span", { class: "small", text: "見送り・辞退" }),
+        el("span", { class: "names small" }, ...out.map((c) => el("span", { text: str(c.name) }))))] : []));
 
     const done = state.requests.filter((r) => r.done && !r.canceled && r.result).map((r) => ({ at: r.doneAt, text: str(r.result) }))
       .concat(state.approvals.filter((a) => a.done && a.decision === "yes").map((a) => ({ at: a.doneAt, text: str(a.kind) + "：" + str(a.title) })))
@@ -798,15 +839,6 @@ input, input[type=text], textarea, select { font-size: 16px; }
         btn || el("span"),
         r.result ? el("div", { class: "res", text: str(r.result) }) : null);
     }));
-  }
-
-  // クラウドのルーチンが動く時刻（日本時間）
-  const RUN_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
-  function nextRun() {
-    const jst = new Date(Date.now() + 9 * 3600e3);
-    const h = jst.getUTCHours() + jst.getUTCMinutes() / 60;
-    const next = RUN_HOURS.find((x) => x > h);
-    return next != null ? "今日の" + next + "時" : "明日の" + RUN_HOURS[0] + "時";
   }
 
   $("rq-quick").addEventListener("click", (e) => {
@@ -1122,6 +1154,7 @@ input, input[type=text], textarea, select { font-size: 16px; }
     catch (err) { mark.textContent = "保存できませんでした。少しして書き直してください"; }
   }
   function renderMemoHead() {
+    renderStart();
     const n = MEMO_FIELDS.filter(([k]) => str(memo[k]).trim()).length;
     $("memo-count").textContent = n + " / " + MEMO_FIELDS.length + " 書いた";
     for (const [k] of MEMO_FIELDS) {
@@ -1255,7 +1288,7 @@ input, input[type=text], textarea, select { font-size: 16px; }
     const note = $("go-note");
     note.className = "small muted live" + (nowLive ? " on" : "");
     note.textContent = nowLive ? "PCの Claude Code 起動中：押すと、すぐまとめて進めます"
-      : "PCは起動していません：押すと" + nextRun() + "にクラウドがWebで済む分を進めます（残りはPC起動時）";
+      : "PCは起動していません：押すと予約になります（クラウドのルーチンがあれば、Webで済む分を先に進めます）";
   }
   async function addRequest(text) {
     if (state.requests.some((r) => !r.done && str(r.text).trim() === text)) return;
@@ -1299,7 +1332,7 @@ input, input[type=text], textarea, select { font-size: 16px; }
       }
       await addRequest("就活進めて");
       note.className = "small muted live";
-      note.textContent = "PCの Claude Code が起動していないので、予約しました。" + nextRun() + "にクラウドがWebで済む分（企業探し・メール確認など）を進めます。マイページ登録・ES・提出は、PCが起動したときに行います";
+      note.textContent = "PCの Claude Code が起動していないので、予約しました。クラウドのルーチンがあれば、Webで済む分（企業探し・メール確認など）を先に進めます。マイページ登録・ES・提出は、PCが起動したときに行います";
     } catch (err) {
       note.textContent = "送れませんでした。もう一度押してください";
     }
@@ -1353,6 +1386,7 @@ input, input[type=text], textarea, select { font-size: 16px; }
   function setCondText() {
     const t = [$("c-genre").value.trim(), $("c-area").value.trim(), $("c-word").value.trim()].filter(Boolean).join(" / ");
     $("cond-text").textContent = t || "まだ決めていません";
+    renderStart();
     return !!t;
   }
   function coStatus(t, err) { const m = $("co-status"); m.className = "status-line" + (err ? " err" : ""); m.textContent = t; }
